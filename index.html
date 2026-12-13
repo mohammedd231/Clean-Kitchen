@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Clean Kitchen</title>
-<meta name="claude:search" content="A first-person 3D cleaning and tidying game with realistic rooms. In the kitchen you scrub grease, wash dishes, throw out trash and load the washer; in the living room you put pillows, books, the remote and shoes back in their glowing spots, vacuum the rug, straighten frames and open the curtains. Satisfying ASMR-style sounds and a before and after photo slider. Similar to PowerWash Simulator, Unpacking or House Flipper.">
+<meta name="claude:search" content="A first-person 3D cleaning and tidying game with realistic rooms, plus a 2D makeup studio where you wipe off smudged makeup and paint a new look on a face photo. In the kitchen you scrub grease, wash dishes, throw out trash and load the washer; in the living room you put pillows, books, the remote and shoes back in their glowing spots, vacuum the rug, straighten frames and open the curtains. Satisfying ASMR-style sounds and a before and after photo slider. Similar to PowerWash Simulator, Unpacking or House Flipper.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -75,6 +75,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
     <div class="levels">
       <button class="lvl" data-l="kitchen" disabled><b>1 · Kitchen</b><span>Scrub grease and stains, wash the dishes, take out the trash and load the washer.</span><em>Scrub and wash</em></button>
       <button class="lvl" data-l="living" disabled><b>2 · Living room</b><span>Put everything back in its glowing spot, vacuum the rug, straighten the frames and let the sun in.</span><em>Tidy up · new vacuum</em></button>
+      <button class="lvl" data-l="makeup" disabled><b>3 · Makeup studio</b><span>Wipe off last night's smudged makeup, then create a fresh look with real brushes and colours.</span><em>New · works on touch too</em></button>
     </div>
     <p class="small" id="note">Loading the rooms… Best with a mouse and keyboard, and sound on.</p>
   </div>
@@ -101,6 +102,59 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
     </div>
     <div class="barow"><button class="btn" id="baClose">Back to cleaning</button><button class="btn ghost" id="change2">Change room</button><span class="small">Drag across the photo to compare.</span></div>
   </div>
+</div>
+
+<style>
+#mk{position:fixed;inset:0;background:#f4ece6;display:grid;grid-template-columns:minmax(0,1fr) 340px;font-family:Figtree,system-ui,sans-serif}
+.mk-stage{position:relative;min-height:0;min-width:0}
+#mkc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:none}
+.mk-views{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:rgba(255,253,248,.92);padding:6px;border-radius:14px}
+.mk-views button,.mk-steps button,.mk-prods button{font:inherit;border:0;cursor:pointer;min-height:40px;border-radius:10px}
+.mk-views button{background:transparent;padding:6px 12px;font-weight:600;font-size:14px;color:#4a463e}
+.mk-views button.on{background:#2b2522;color:#fff}
+#mktoast{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:rgba(255,253,248,.95);padding:8px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#mktoast.show{opacity:1}
+.mk-panel{background:#fffdf8;padding:18px 18px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px;border-left:1px solid #e8dfd3}
+.mk-head{display:flex;justify-content:space-between;align-items:baseline}
+.mk-head b{font-size:24px;font-weight:800}
+.mk-head span{font-weight:700;color:#8a5a3c}
+.mk-bar{height:8px;border-radius:6px;background:#efe6da;overflow:hidden;margin-top:-6px}.mk-bar i{display:block;height:100%;width:0;background:#e07a8a;transition:width .4s}
+.mk-steps{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.mk-steps button{background:#f4efe4;text-align:left;padding:8px 10px;font-size:14px;font-weight:600;color:#3d3832}
+.mk-steps button.on{background:#2b2522;color:#fff}
+.mk-steps button.ok::after{content:" ✓";color:#3a9a62}
+.mk-steps button.on.ok::after{color:#9fe0b8}
+.mk-prods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mk-prods button{display:flex;align-items:center;gap:8px;background:#fff;border:2px solid #ece4d8;padding:6px 10px;font-size:14px;font-weight:600;color:#3d3832;text-align:left}
+.mk-prods button.on{border-color:#e07a8a}
+.mk-prods i{width:22px;height:22px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.mk-prods button.used span::after{content:" ✓";color:#3a9a62}
+.mk-sw{display:flex;flex-wrap:wrap;gap:8px}
+.mk-sw button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #d9cfc2;cursor:pointer}
+.mk-sw button.on{box-shadow:0 0 0 3px #2b2522}
+.mk-panel label{display:grid;gap:4px;font-size:14px;font-weight:600;color:#5b564c}
+.mk-panel input[type=range]{width:100%;accent-color:#e07a8a;min-height:28px}
+.mk-row{display:flex;gap:8px;flex-wrap:wrap}.mk-row .btn{flex:1;font-size:15px;padding:10px 12px}
+.mk-tip{font-size:13px;color:#7a7466;line-height:1.5;margin:0}
+@media(max-width:820px){#mk{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.mk-panel{max-height:46vh;border-left:0;border-top:1px solid #e8dfd3;padding:12px 14px;gap:10px}.mk-head b{font-size:20px}}
+</style>
+<div id="mk" class="hidden">
+  <div class="mk-stage"><canvas id="mkc"></canvas>
+    <div class="mk-views"><button data-v="face" class="on">Whole face</button><button data-v="eyes">Eyes</button><button data-v="lips">Lips</button></div>
+    <div id="mktoast"></div>
+  </div>
+  <aside class="mk-panel">
+    <div class="mk-head"><b>Makeup studio</b><span id="mkpct">0% done</span></div>
+    <div class="mk-bar"><i id="mkbar"></i></div>
+    <div class="mk-steps" id="mksteps"></div>
+    <div class="mk-prods" id="mkprods"></div>
+    <div class="mk-sw" id="mksw"></div>
+    <label>Brush size <input type="range" id="mksize" min="3" max="160" step="1"></label>
+    <label>Strength <input type="range" id="mkstr" min="5" max="100" step="1"></label>
+    <div class="mk-row"><button id="mkundo" class="btn ghost">Undo</button><button id="mkpad" class="btn ghost">New cotton pad</button></div>
+    <div class="mk-row"><button id="mkdone" class="btn">Finish look</button><button id="mkback" class="btn ghost">Rooms</button></div>
+    <p class="mk-tip" id="mktip">Rub the cotton pad over the smudged makeup to wipe it away.</p>
+  </aside>
 </div>
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
@@ -412,7 +466,7 @@ function setLoop(l,v,f){if(!A.ctx||!l)return;const t=A.ctx.currentTime;l.g.gain.
 /* ---------- player ---------- */
 const P={pos:V(2.05,1.6,1.95),yaw:.5,pitch:-.12};
 function blocked(x,z){if(x<-2.72||x>2.72||z<-2.22||z>2.22)return true;for(const[a,b,c,d]of cols)if(x>a-.25&&x<b+.25&&z>c-.25&&z<d+.25)return true;return false;}
-const keys={};let locked=false,fallback=false,playing=false,mDown=false,rDown=false,look={x:0,y:0},moveAcc=0;
+let mode='3d';const keys={};let locked=false,fallback=false,playing=false,mDown=false,rDown=false,look={x:0,y:0},moveAcc=0;
 addEventListener('keydown',e=>{if(!playing)return;keys[e.code]=true;if(e.code==='KeyQ')putBack();if(e.code==='KeyB')showBA(false);if(e.code==='KeyM'){A.muted=!A.muted;toast(A.muted?'Sound off':'Sound on');if(A.hum)setLoop(A.hum,A.muted?0:.03);}if(e.code==='Escape'&&fallback)$('pause').classList.remove('hidden');});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -477,13 +531,13 @@ function snap(){const w=1280,h=720;const ps=new THREE.Vector2();R.getSize(ps);co
 function showBA(done){if(!beforeURL)return;$('imgB').src=beforeURL;$('imgA').src=snap();$('tagA').textContent=done?'After':'Now';$('batitle').textContent=done?`Spotless ${L.name.toLowerCase()}${L.bonus?' · '+L.bonus:''}`:'Before and now';$('baClose').textContent=done?'Keep looking around':'Back to cleaning';setSplit(50);$('ba').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock();}
 function setSplit(p){$('imgA').style.clipPath=`inset(0 0 0 ${p}%)`;$('line').style.left=p+'%';$('knob').style.left=p+'%';}
 {const c=$('cmp');let d=false;const mv=e=>{if(!d)return;const r=c.getBoundingClientRect();setSplit(Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)));};c.addEventListener('pointerdown',e=>{d=true;c.setPointerCapture(e.pointerId);mv(e);});c.addEventListener('pointermove',mv);c.addEventListener('pointerup',()=>d=false);}
-$('baClose').onclick=()=>{$('ba').classList.add('hidden');if(!fallback)lock();};
+$('baClose').onclick=()=>{$('ba').classList.add('hidden');if(mode==='makeup')return;if(!fallback)lock();};
 
 /* ---------- main loop ---------- */
 function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 const clock=new THREE.Clock();const tmpV=V(0,0,0),up=V(0,1,0),tq=new THREE.Quaternion();
-function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+function frame(){requestAnimationFrame(frame);if(mode==='makeup')return;const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
  const sens=scrubbing?.0016:.0024;P.yaw-=look.x*sens;P.pitch-=look.y*sens;moveAcc=Math.hypot(look.x,look.y)+((keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown)?4:0);look.x=look.y=0;
  const walking=playing&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD);
  if(playing){if(keys.ArrowLeft)P.yaw+=dt*1.8;if(keys.ArrowRight)P.yaw-=dt*1.8;if(keys.ArrowUp)P.pitch+=dt*1.3;if(keys.ArrowDown)P.pitch-=dt*1.3;
@@ -524,9 +578,100 @@ function frame(){requestAnimationFrame(frame);const dt=Math.min(clock.getDelta()
 function buildLevel(key){L.key=key;(key==='living'?buildLiving:buildKitchen)();photoCam.position.copy(L.photo[0]);photoCam.lookAt(L.photo[1]);progress();}
 function startLevel(key){audioInit();if(A.ctx&&A.ctx.resume)A.ctx.resume();buildLevel(key);R.render(scene,cam);beforeURL=snap();$('start').classList.add('hidden');$('hud').classList.remove('hidden');playing=true;lock();toast(key==='living'?'Pick things up and find their glowing spot. Hold the mouse on the rug to vacuum':'Look at something dirty and hold the mouse to scrub',4000);}
 frame();
-document.querySelectorAll('.lvl').forEach(b=>{b.disabled=false;const k=b.dataset.l;if(store.get('ck_done_'+k)){const e=b.querySelector('em');e.textContent='Completed';e.classList.add('done');}b.onclick=()=>{if(!playing)startLevel(k);};});
+document.querySelectorAll('.lvl').forEach(b=>{b.disabled=false;const k=b.dataset.l;if(store.get('ck_done_'+k)){const e=b.querySelector('em');e.textContent='Completed';e.classList.add('done');}b.onclick=()=>{if(playing||mode==='makeup')return;if(k==='makeup')startMakeup();else startLevel(k);};});
 $('note').textContent=matchMedia('(pointer:coarse)').matches?'This prototype needs a mouse and keyboard. A touch version comes later.':'Best with a mouse and keyboard, and sound on.';
-window.__game={P,surfaces,all,slots,L,finish,showBA,startLevel,snapTidy,cam,get held(){return held},get aim(){return aim},get dbg(){return {mDown,scr:!!scrubbing,locked,fallback,playing}}};
+
+/* =================== MODE 3: MAKEUP STUDIO =================== */
+const MW=900,MH=1200;
+const [WC,W]=cv(MW,MH),[TC,T]=cv(MW,MH),[BC,BG]=cv(MW,MH);
+const mkCan=$('mkc'),mkx=mkCan.getContext('2d');
+const photo=new Image();
+const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)].join(',');
+const STEPS=[{id:'remove',name:'1 · Remove',items:['pad']},{id:'skin',name:'2 · Skin prep',items:['foundation','concealer','powder']},{id:'eyes',name:'3 · Eyes and brows',items:['shadow','liner','mascara','brow']},{id:'lips',name:'4 · Lips and cheeks',items:['lips','gloss','blush','highlight']}];
+const PR={
+ pad:{name:'Cotton pad',erase:true,size:70,str:70,cols:['#ffffff'],tip:'Rub the cotton pad over makeup to wipe it away. It works on every product.'},
+ foundation:{name:'Foundation',smooth:true,opacity:.7,size:110,str:35,hard:.2,cols:['#f3d6c4','#ebc6ad','#dcb293','#c69676','#a6765b'],tip:'Sweep foundation over the face in big soft strokes. It evens out the skin.'},
+ concealer:{name:'Concealer',smooth:true,opacity:.9,size:40,str:45,hard:.3,cols:['#f7e0cf','#f0d2b6','#f6dcc2'],tip:'Dab concealer under the eyes and on any spots.'},
+ powder:{name:'Powder',passes:[['soft-light',.4],['screen',.07]],size:120,str:25,hard:.1,cols:['#fff6ee','#f8e7c4'],tip:'A light dusting of powder sets everything and calms the shine.'},
+ shadow:{name:'Eyeshadow',passes:[['multiply',.55],['soft-light',.6]],size:34,str:30,hard:.25,cols:['#e8c9a0','#c98b74','#9c6a3f','#7d4a6b','#4a4448','#2f3e66','#2f6b55','#f0a97c'],tip:'Use the Eyes view. Build eyeshadow up slowly on the lids.'},
+ liner:{name:'Eyeliner',passes:[['source-over',.92]],size:4,str:90,hard:.75,cols:['#151315','#3b2a22','#1f2a4a'],tip:'Trace a thin line right along the upper lash line. Flick it out at the end for a wing.'},
+ mascara:{name:'Mascara',strands:'lash',passes:[['source-over',.9]],size:16,str:80,cols:['#121012','#2c1f18'],tip:'Brush along the lashes to make them longer and darker.'},
+ brow:{name:'Brow pencil',strands:'brow',passes:[['multiply',.8]],size:14,str:55,cols:['#6a4e3a','#4a3428','#8a6a50'],tip:'Draw little hair strokes along the brows, from the inside out.'},
+ lips:{name:'Lipstick',passes:[['color',.65],['multiply',.58]],size:22,str:55,hard:.55,cols:['#b3122a','#c27f6f','#d4577f','#7e1f45','#e35b4f','#a5677a','#7a3b2e','#e0602a'],tip:'Use the Lips view and fill in the lips. The pad cleans up edges.'},
+ gloss:{name:'Lip gloss',passes:[['screen',.45]],size:14,str:35,hard:.3,cols:['#ffffff','#ffc6d3'],tip:'Dab gloss in the middle of the lips for a juicy shine.'},
+ blush:{name:'Blush',passes:[['multiply',.3],['soft-light',.45]],size:90,str:20,hard:.05,cols:['#f08a8a','#e8728f','#e39a74','#c96a6a'],tip:'Smile! Sweep blush on the apples of the cheeks, up toward the ears.'},
+ highlight:{name:'Highlighter',passes:[['screen',.45]],size:34,str:30,hard:.1,cols:['#fff2d9','#ffe2d6'],tip:'Touch highlighter on the cheekbones, nose bridge and cupid’s bow.'},
+ old:{passes:[['multiply',.85]]}
+};
+const ORDER=['foundation','concealer','powder','blush','highlight','shadow','brow','liner','mascara','lips','gloss','old'];
+const LY={};ORDER.forEach(k=>{const [c,g]=cv(MW,MH);LY[k]={c,g,used:false};});
+const VIEWS={face:{x:60,y:120,w:780,h:1000},eyes:{x:140,y:300,w:620,h:300},lips:{x:300,y:640,w:300,h:240}};
+const MS={step:'remove',cur:'pad',col:{},view:VIEWS.face,dirty:true,pt:null,stroke:null,undo:[],oldInit:1,oldLeft:1,cleared:false,padDirt:0,dabs:0,started:false};
+let mkBefore=null;
+function aSum(g){const d=g.getImageData(0,0,MW,MH).data;let a=0;for(let i=3;i<d.length;i+=32)a+=d[i];return a;}
+function mkToast(t,ms=2400){const el=$('mktoast');el.textContent=t;el.classList.add('show');clearTimeout(mkToast.id);mkToast.id=setTimeout(()=>el.classList.remove('show'),ms);}
+function drawOld(){const g=LY.old.g;
+ [[310,494],[592,496]].forEach(([x,y])=>{for(let i=0;i<7;i++)blob(g,x+rnd(-48,48),y+rnd(-4,16),rnd(10,22),'45,40,45',rnd(.35,.6),4);
+  for(let k=0;k<5;k++){const sx=x+rnd(-40,40),sy=y+rnd(5,15),l=rnd(30,80);const gr=g.createLinearGradient(0,sy,0,sy+l);gr.addColorStop(0,'rgba(40,36,40,.5)');gr.addColorStop(1,'rgba(40,36,40,0)');g.fillStyle=gr;g.fillRect(sx,sy,rnd(2,4),l);}});
+ blob(g,300,425,42,'70,90,150',.4,9);blob(g,250,410,20,'70,90,150',.3,4);
+ blob(g,450,752,62,'190,30,50',.5,11);blob(g,565,772,30,'190,30,50',.5,6);blob(g,530,806,22,'190,30,50',.35,5);blob(g,380,735,18,'190,30,50',.3,4);
+ blob(g,255,620,52,'225,80,110',.35,7);blob(g,645,600,42,'225,80,110',.45,6);blob(g,612,655,26,'225,80,110',.3,4);
+ specks(g,450,520,260,'180,170,210',140,1.6);LY.old.used=true;MS.oldInit=aSum(g)||1;}
+function buildBlur(){const [sc,sg]=cv(300,400);sg.drawImage(photo,0,0,300,400);const [s2,g2]=cv(450,600);g2.imageSmoothingQuality='high';g2.drawImage(sc,0,0,450,600);BG.imageSmoothingQuality='high';BG.drawImage(s2,0,0,MW,MH);}
+function composite(){W.globalCompositeOperation='source-over';W.globalAlpha=1;W.drawImage(photo,0,0,MW,MH);
+ for(const k of ORDER){const l=LY[k];if(!l.used)continue;const p=PR[k];
+  if(p.smooth){T.globalCompositeOperation='source-over';T.globalAlpha=1;T.clearRect(0,0,MW,MH);T.drawImage(l.c,0,0);T.globalCompositeOperation='source-in';T.drawImage(BC,0,0);T.globalCompositeOperation='source-atop';T.globalAlpha=.45;T.drawImage(l.c,0,0);T.globalAlpha=1;T.globalCompositeOperation='source-over';W.globalAlpha=p.opacity;W.drawImage(TC,0,0);W.globalAlpha=1;}
+  else for(const [m,a] of p.passes){W.globalCompositeOperation=m;W.globalAlpha=a;W.drawImage(l.c,0,0);}}
+ W.globalCompositeOperation='source-over';W.globalAlpha=1;}
+function curColor(){const p=PR[MS.cur];return p.cols[MS.col[MS.cur]||0];}
+function dab(x,y,dir){const p=PR[MS.cur],size=+$('mksize').value,str=+$('mkstr').value/100;
+ if(p.erase){let got=0;for(const k of ORDER){const l=LY[k];if(!l.used)continue;const g=l.g;g.globalCompositeOperation='destination-out';const gr=g.createRadialGradient(x,y,0,x,y,size);gr.addColorStop(0,`rgba(0,0,0,${str*.45})`);gr.addColorStop(.6,`rgba(0,0,0,${str*.25})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,size,0,7);g.fill();g.globalCompositeOperation='source-over';}MS.padDirt=Math.min(1,MS.padDirt+.0015*(MS.cleared?.3:1));return;}
+ const l=LY[MS.cur],g=l.g,c=rgb(curColor());l.used=true;
+ if(p.strands){g.strokeStyle=`rgba(${c},${str})`;g.lineCap='round';
+  for(let i=0;i<3;i++){let a,len;if(p.strands==='lash'){a=-Math.PI/2+(x<MW/2?-.45:.45)+rnd(-.25,.25);len=size*rnd(.7,1.2);}else{a=dir+rnd(-.2,.2)-(x<MW/2?.25:-.25);len=size*rnd(.5,.9);}
+   const sx=x+rnd(-size*.35,size*.35),sy=y+rnd(-size*.2,size*.2);g.lineWidth=rnd(.8,1.8);g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(sx+Math.cos(a)*len*.5+rnd(-1,1),sy+Math.sin(a)*len*.5,sx+Math.cos(a)*len,sy+Math.sin(a)*len);g.stroke();}return;}
+ const gr=g.createRadialGradient(x,y,0,x,y,size);gr.addColorStop(0,`rgba(${c},${str})`);gr.addColorStop(Math.max(.01,p.hard),`rgba(${c},${str*.85})`);gr.addColorStop(1,`rgba(${c},0)`);g.fillStyle=gr;g.beginPath();g.arc(x,y,size,0,7);g.fill();}
+function stroke(a,b){const p=PR[MS.cur],size=+$('mksize').value;const d=Math.hypot(b.x-a.x,b.y-a.y);const sp=Math.max(1,size*(p.strands?.3:.18));const n=Math.max(1,Math.ceil(d/sp));const dir=Math.atan2(b.y-a.y,b.x-a.x);
+ for(let i=1;i<=n;i++)dab(a.x+(b.x-a.x)*i/n,a.y+(b.y-a.y)*i/n,dir);MS.dirty=true;
+ if(p.erase&&!MS.cleared&&++MS.dabs%10===0){MS.oldLeft=aSum(LY.old.g)/MS.oldInit;if(MS.oldLeft<.05){LY.old.g.clearRect(0,0,MW,MH);MS.cleared=true;MS.oldLeft=0;SFX.chime();mkToast('Fresh face! Now prep the skin');setTimeout(()=>{if(MS.step==='remove')pickStep('skin');},900);}mkUI();}}
+function pushUndo(){const keys=PR[MS.cur].erase?ORDER.filter(k=>LY[k].used):[MS.cur];MS.undo.push({cleared:MS.cleared,used:Object.fromEntries(ORDER.map(k=>[k,LY[k].used])),data:keys.map(k=>[k,LY[k].g.getImageData(0,0,MW,MH)])});if(MS.undo.length>8)MS.undo.shift();}
+function undo(){const u=MS.undo.pop();if(!u)return mkToast('Nothing to undo');u.data.forEach(([k,d])=>LY[k].g.putImageData(d,0,0));ORDER.forEach(k=>LY[k].used=u.used[k]);if(!u.cleared&&MS.cleared){MS.cleared=false;}MS.dirty=true;SFX.tick();mkUI();}
+function fit(){const r=mkCan.getBoundingClientRect(),v=MS.view,s=Math.min(r.width/v.w,r.height/v.h);return {s,ox:(r.width-v.w*s)/2,oy:(r.height-v.h*s)/2,r};}
+function toWork(e){const f=fit();return {x:MS.view.x+(e.clientX-f.r.left-f.ox)/f.s,y:MS.view.y+(e.clientY-f.r.top-f.oy)/f.s};}
+function mkLoop(){if(mode!=='makeup')return;requestAnimationFrame(mkLoop);if(MS.dirty){composite();MS.dirty=false;}
+ const f=fit(),dpr=Math.min(devicePixelRatio,2),w=Math.round(f.r.width*dpr),h=Math.round(f.r.height*dpr);if(mkCan.width!==w||mkCan.height!==h){mkCan.width=w;mkCan.height=h;}
+ mkx.setTransform(dpr,0,0,dpr,0,0);mkx.fillStyle='#e9dfd5';mkx.fillRect(0,0,f.r.width,f.r.height);const v=MS.view;mkx.drawImage(WC,v.x,v.y,v.w,v.h,f.ox,f.oy,v.w*f.s,v.h*f.s);
+ if(MS.pt){const p=MS.pt,x=f.ox+(p.x-v.x)*f.s,y=f.oy+(p.y-v.y)*f.s,rad=Math.max(3,+$('mksize').value*f.s);const pr=PR[MS.cur];
+  mkx.lineWidth=1.5;mkx.strokeStyle='rgba(255,255,255,.9)';mkx.beginPath();mkx.arc(x,y,rad,0,7);mkx.stroke();mkx.strokeStyle='rgba(0,0,0,.35)';mkx.beginPath();mkx.arc(x,y,rad+1.5,0,7);mkx.stroke();
+  if(pr.erase){mkx.fillStyle=`rgba(${Math.round(255-MS.padDirt*40)},${Math.round(255-MS.padDirt*95)},${Math.round(255-MS.padDirt*90)},.55)`;mkx.beginPath();mkx.arc(x,y,Math.min(rad*.5,26),0,7);mkx.fill();}
+  else{mkx.fillStyle=curColor();mkx.beginPath();mkx.arc(x,y,3,0,7);mkx.fill();}}}
+function stepDone(st){if(st.id==='remove')return MS.cleared;return st.items.every(k=>LY[k].used);}
+function stepFrac(st){if(st.id==='remove')return MS.cleared?1:Math.min(1,(1-MS.oldLeft)/.95);return st.items.filter(k=>LY[k].used).length/st.items.length;}
+function mkUI(){const pct=Math.round(STEPS.reduce((a,s)=>a+stepFrac(s),0)/STEPS.length*100);$('mkpct').textContent=pct+'% done';$('mkbar').style.width=pct+'%';
+ $('mksteps').innerHTML=STEPS.map(s=>`<button data-s="${s.id}" class="${s.id===MS.step?'on':''} ${stepDone(s)?'ok':''}">${s.name}</button>`).join('');
+ const st=STEPS.find(s=>s.id===MS.step);$('mkprods').innerHTML=st.items.map(k=>`<button data-p="${k}" class="${k===MS.cur?'on':''} ${k!=='pad'&&LY[k].used?'used':''}"><i style="background:${k==='pad'?'#fff':PR[k].cols[MS.col[k]||0]}"></i><span>${PR[k].name}</span></button>`).join('')+(MS.step!=='remove'?`<button data-p="pad" class="${MS.cur==='pad'?'on':''}"><i style="background:#fff"></i><span>Cotton pad</span></button>`:'');
+ const p=PR[MS.cur];$('mksw').innerHTML=p.erase?'':p.cols.map((c,i)=>`<button data-c="${i}" aria-label="Colour ${i+1}" class="${(MS.col[MS.cur]||0)===i?'on':''}" style="background:${c}"></button>`).join('');
+ $('mktip').textContent=p.tip;$('mkpad').classList.toggle('hidden',!p.erase);}
+function pickProduct(k){MS.cur=k;const p=PR[k];$('mksize').value=p.size;$('mkstr').value=p.str;SFX.plastic();mkUI();}
+function pickStep(id){MS.step=id;const st=STEPS.find(s=>s.id===id);pickProduct(st.items[0]);if(id==='eyes')setView('eyes');else if(id==='lips')setView('face');else setView('face');}
+function setView(v){MS.view=VIEWS[v];document.querySelectorAll('.mk-views button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}
+$('mksteps').onclick=e=>{const b=e.target.closest('button');if(b)pickStep(b.dataset.s);};
+$('mkprods').onclick=e=>{const b=e.target.closest('button');if(b)pickProduct(b.dataset.p);};
+$('mksw').onclick=e=>{const b=e.target.closest('button');if(!b)return;MS.col[MS.cur]=+b.dataset.c;SFX.tick();mkUI();};
+document.querySelector('.mk-views').onclick=e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v);};
+$('mkundo').onclick=undo;$('mkpad').onclick=()=>{MS.padDirt=0;SFX.paper();mkToast('Fresh cotton pad');};
+$('mkback').onclick=()=>{location.hash='';location.reload();};
+$('mkdone').onclick=()=>{composite();$('imgB').src=mkBefore;$('imgA').src=WC.toDataURL('image/jpeg',.9);$('tagA').textContent='After';$('batitle').textContent='Your look · before and after';$('baClose').textContent='Keep doing makeup';$('cmp').style.aspectRatio='3/4';$('ba').querySelector('.panel').style.maxWidth='min(520px,calc((100vh - 170px) * .75))';setSplit(50);$('ba').classList.remove('hidden');SFX.chime();};
+mkCan.addEventListener('pointerdown',e=>{if(mode!=='makeup')return;audioInit();if(A.ctx&&A.ctx.resume)A.ctx.resume();mkCan.setPointerCapture(e.pointerId);const p=toWork(e);MS.pt=p;pushUndo();MS.stroke={last:p,t:performance.now()};stroke(p,p);});
+mkCan.addEventListener('pointermove',e=>{const p=toWork(e);MS.pt=p;if(!MS.stroke)return;const d=Math.hypot(p.x-MS.stroke.last.x,p.y-MS.stroke.last.y);stroke(MS.stroke.last,p);MS.stroke.last=p;const er=PR[MS.cur].erase;setLoop(A.scrub,Math.min(er?.35:.12,d*(er?.012:.004)),er?1900+Math.random()*300:4200);});
+const endStroke=()=>{if(!MS.stroke)return;MS.stroke=null;setLoop(A.scrub,0);mkUI();};
+mkCan.addEventListener('pointerup',endStroke);mkCan.addEventListener('pointercancel',endStroke);mkCan.addEventListener('pointerleave',()=>{if(!MS.stroke)MS.pt=null;});
+addEventListener('keydown',e=>{if(mode!=='makeup')return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();}if(e.key===']')$('mksize').value=+$('mksize').value+4;if(e.key==='[')$('mksize').value=+$('mksize').value-4;});
+function startMakeup(){mode='makeup';audioInit();$('start').classList.add('hidden');$('mk').classList.remove('hidden');mkToast('Loading the face…',8000);
+ const go=()=>{buildBlur();drawOld();composite();mkBefore=WC.toDataURL('image/jpeg',.9);MS.dirty=true;pickStep('remove');mkToast('Wipe off last night’s makeup with the cotton pad',3500);mkLoop();};
+ if(photo.complete&&photo.naturalWidth)go();else{photo.onload=go;photo.onerror=()=>mkToast('The face photo could not load',6000);photo.src='face.jpg';}}
+
+window.__game={MS,LY,startMakeup,P,surfaces,all,slots,L,finish,showBA,startLevel,snapTidy,cam,get held(){return held},get aim(){return aim},get dbg(){return {mDown,scr:!!scrubbing,locked,fallback,playing}}};
 }
 </script>
 </body>
